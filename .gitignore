@@ -17,3 +17,4 @@ products-with-photos.json
 The-Kalakriti-Supabase-Setup.zip
 *.xlsx
 *.xls
+.netlify/
