@@ -1,0 +1,19 @@
+# Never commit real business records or private credentials.
+.env
+.env.*
+*.key
+*.pem
+PRIVATE-DATA/
+private-data/
+products.json
+*backup*.json
+kalakriti-data-*.json
+node_modules/
+.DS_Store
+Thumbs.db
+products-with-photos.json
+01-database.sql
+02-enable-owner.sql
+The-Kalakriti-Supabase-Setup.zip
+*.xlsx
+*.xls
