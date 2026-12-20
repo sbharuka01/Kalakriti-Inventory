@@ -46,6 +46,15 @@
     if(p.gst!=null&&p.gst>100)fail("GST must be between 0 and 100.");
     return p;
   }
+  function correctStock(s,p,target,reason,allowSame=false){
+    if(!p||!p.pack||p.opening==null||!p.unit)fail("Confirm opening stock and pack size in Edit product first.");
+    const q=value(target,"actual stock count",false,p.unit.toUpperCase()!=="KG");
+    if(q!==stockRound(q))fail("Enter stock with up to 6 decimal places.");
+    const before=stats(p,s).stock,qty=stockRound(q-before);
+    if(!qty){if(allowSame)return;fail("The stock count is already correct.");}
+    const {packs,loose}=packBalance(Math.abs(qty),p.pack);
+    s.purchases.push({id:uid(),productId:p.id,date:today(),supplier:"",kind:"Stock correction",packs,loose,qty,cost:null,notes:reason,stockBefore:before,stockAfter:q});
+  }
   function apply(current,action,payload) {
     const s=structuredClone(current);
     if(action==="import") {
@@ -59,6 +68,7 @@
       const used=old&&([...s.purchases,...(s.voidedPurchases||[])].some(x=>x.productId===p.id)||allInvoiceProducts(s).some(i=>i.lines.some(l=>l.productId===p.id)));
       if(used&&(old.pack!==p.pack||old.unit!==p.unit||old.opening!==p.opening||old.openingDate!==p.openingDate))fail("After transactions, use stock adjustments; unit, pack and opening stock are locked.");
       if(old)s.products=s.products.map(x=>x.id===p.id?p:x);else s.products.push(p);
+      if(Object.hasOwn(payload,"currentStock")){if(!old)fail("Set opening quantity for a new product.");correctStock(s,p,payload.currentStock,"Physical stock count from product editor",true);}
     } else if(action==="purchase"){
       const x=payload,p=s.products.find(p=>p.id===x.productId);if(!p||!p.pack||p.opening===null)fail("Count opening stock and confirm the pack size first.");
       const kind=text(x.kind,20),packs=value(x.packs,"packs",false,true),loose=value(x.loose,"loose units",false,p.unit.toUpperCase()!=="KG"),amount=packs*p.pack+loose,d=date(x.date);
@@ -70,13 +80,8 @@
       if(kind==="Purchase"&&x.updateCost&&cost!==null)p.cost=cost;
     } else if(action==="stock-set"){
       const p=s.products.find(p=>p.id===payload.productId),reason=text(payload.reason,500);
-      if(!p||!p.pack||p.opening==null||!p.unit)fail("Confirm opening stock and pack size in Edit product first.");
       if(!reason)fail("Enter a stock correction reason.");
-      const target=value(payload.target,"actual stock count",false,p.unit.toUpperCase()!=="KG");
-      if(target!==stockRound(target))fail("Enter stock with up to 6 decimal places.");
-      const before=stats(p,s).stock,qty=stockRound(target-before);if(!qty)fail("The stock count is already correct.");
-      const {packs,loose}=packBalance(Math.abs(qty),p.pack);
-      s.purchases.push({id:uid(),productId:p.id,date:today(),supplier:"",kind:"Stock correction",packs,loose,qty,cost:null,notes:reason,stockBefore:before,stockAfter:target});
+      correctStock(s,p,payload.target,reason);
     } else if(action==="purchase-void"){
       const mv=s.purchases.find(m=>m.id===payload.id),reason=text(payload.reason,500);
       if(!mv||!reason)fail("Select a stock movement and enter its deletion reason.");
@@ -90,6 +95,14 @@
     } else if(action==="invoice-void"){
       const i=s.invoices.find(i=>i.id===payload.id),reason=text(payload.reason,500);if(!i||!reason)fail("Select an invoice and enter a cancellation reason.");
       s.voidedInvoices=[...(s.voidedInvoices||[]),{...i,voidedAt:new Date().toISOString(),voidReason:reason,numberReleased:payload.releaseNumber===true}];s.invoices=s.invoices.filter(v=>v.id!==i.id);
+    } else if(action==="invoice-release"){
+      const i=(s.voidedInvoices||[]).find(i=>i.id===payload.id);
+      if(!payload.confirmUnissued||!i||i.numberReleased)fail("Confirm this invoice was never issued or reported and its number is reserved.");
+      i.numberReleased=true;i.numberReleasedAt=new Date().toISOString();
+    } else if(action==="invoice-clear"){
+      s.voidedInvoices=(s.voidedInvoices||[]).map(i=>i.clearedAt?i:{...i,clearedAt:new Date().toISOString()});
+    } else if(action==="bank-settings"){
+      for(const [key,,limit] of bankFields)s.settings[key]=text(payload[key],limit);
     } else if(action==="invoice"||action==="invoice-edit"){
       const prior=action==="invoice-edit"?s.invoices.find(i=>i.id===payload.id):null,originalInvoices=s.invoices,reason=text(payload.reason,500);
       if(action==="invoice-edit"&&(!prior||!reason))fail("Select an invoice and enter a revision reason.");

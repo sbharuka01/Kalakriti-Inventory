@@ -1252,3 +1252,16 @@ button.dashboard-metric:hover{border-color:#7c9a87;box-shadow:0 3px 15px rgba(31
   .printable{padding:11mm 12mm!important;box-decoration-break:clone;-webkit-box-decoration-break:clone}
   #modal .dialog.receipt{margin:0!important;padding:0!important}
 }
+
+/* Make the stock-edit control visible without scrolling to the final column. */
+.stock-cell{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.stock-cell .stock-edit{padding:4px 9px;font-size:.77rem;white-space:nowrap;color:var(--green);border-color:var(--line)}
+.stock-input{flex:1;max-width:280px;min-width:180px}
+.stock-input .field{margin:0}
+.stock-input input{font-size:1.05rem;font-weight:650}
+.stock-input small{display:block;margin-top:5px;line-height:1.4;color:var(--muted)}
+.invoice-bank-preview dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;margin:10px 0 0}
+.invoice-bank-preview dl>div{min-width:0}
+.invoice-bank-preview dt{color:var(--muted);font-size:.8rem}
+.invoice-bank-preview dd{margin:3px 0 0;overflow-wrap:anywhere;font-weight:600}
+@media(max-width:560px){.stock-input{max-width:none;width:100%}.invoice-bank-preview dl{grid-template-columns:1fr}}
