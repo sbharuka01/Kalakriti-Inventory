@@ -142,18 +142,61 @@ function renderProducts(el){
  el.innerHTML=heading(tab,view?"Current stock in the smallest selling unit.":"Change product codes, pack sizes, opening quantities and prices.",(owner()?btn("+ Add product","add-product","primary"):""))+(view?'<div class="metrics">'+metrics.map(m=>'<button class="metric" data-action="status" data-filter="'+esc(m[2])+'"><small>'+m[0]+'</small><strong>'+m[1]+'</strong></button>').join("")+'</div>':"")+'<section class="panel">'+toolbar()+'<div id="stock-list">'+productsTable(rows,view)+'</div></section>';
 }
 function productsTable(rows,view){
- return table(view?["Product / SKU","Stock unit","Current stock","Pack equivalent","Remark",""]:["Product / SKU","Supplier","Unit / pack","Opening stock / date","Cost / pack","Retail unit / pack","Wholesale unit / pack",""],pageRows(rows).map(x=>row([prodCell(x.p),...(view?[esc(x.p.unit||"—"),'<b>'+number(x.stock)+'</b>',x.stock===null||!x.p.pack?"—":Math.floor(x.stock/x.p.pack)+" pk + "+number(round(x.stock%x.p.pack))+" loose",pill(x.remark)]:[esc(x.p.supplierName||"Not assigned"),esc(x.p.unit)+" / "+number(x.p.pack),number(x.p.opening)+'<small>'+esc(x.p.openingDate||"Not counted")+'</small>',money(x.p.cost),money(rate(x.p,"Retail","Unit"))+" / "+money(rate(x.p,"Retail","Pack"))+'<small>'+number(x.p.retailMarkup)+'% markup</small>',money(rate(x.p,"Wholesale","Unit"))+" / "+money(rate(x.p,"Wholesale","Pack"))+'<small>'+number(x.p.wholesaleMarkup)+'% markup</small>']),(owner()?btn("Edit","edit-product","compact",'data-id="'+esc(x.p.id)+'"'):"")])) )+pager(rows);
+ return table(view?["Product / SKU","Stock unit","Current stock","Pack equivalent","Retail unit / pack","Wholesale unit / pack","Remark",""]:["Product / SKU","Supplier","Unit / pack","Opening stock / date","Cost / pack","Retail unit / pack","Wholesale unit / pack",""],pageRows(rows).map(x=>row([prodCell(x.p),...(view?[esc(x.p.unit||"—"),'<b>'+number(x.stock)+'</b>',x.stock===null||!x.p.pack?"—":Math.floor(x.stock/x.p.pack)+" pk + "+number(round(x.stock%x.p.pack))+" loose",money(rate(x.p,"Retail","Unit"))+" / "+money(rate(x.p,"Retail","Pack")),money(rate(x.p,"Wholesale","Unit"))+" / "+money(rate(x.p,"Wholesale","Pack")),pill(x.remark)]:[esc(x.p.supplierName||"Not assigned"),esc(x.p.unit)+" / "+number(x.p.pack),number(x.p.opening)+'<small>'+esc(x.p.openingDate||"Not counted")+'</small>',money(x.p.cost),money(rate(x.p,"Retail","Unit"))+" / "+money(rate(x.p,"Retail","Pack"))+'<small>'+number(x.p.retailMarkup)+'% markup</small>',money(rate(x.p,"Wholesale","Unit"))+" / "+money(rate(x.p,"Wholesale","Pack"))+'<small>'+number(x.p.wholesaleMarkup)+'% markup</small>']),(owner()?btn("Edit","edit-product","compact",'data-id="'+esc(x.p.id)+'"'):"")])) )+pager(rows);
 }
 function updateList(){if(tab==="Sales")$("#stock-list").innerHTML=salesTable(filtered());else $("#stock-list").innerHTML=productsTable(filtered(),tab==="Inventory")}
 function modalBox(title,body,footer=""){modal.innerHTML='<div class="overlay"><div class="dialog"><div class="dialog-head"><h2>'+esc(title)+'</h2><button type="button" data-action="close" class="iconbutton" aria-label="Close">✕</button></div><div class="dialog-body" id="modal-body">'+body+'</div>'+footer+'</div></div>'}
 function productEditor(id){
  if(!owner())return;
  const p=state.products.find(p=>p.id===id)||{id:"",code:"",supplierCode:"",supplierName:"",name:"",unit:"PCS",pack:1,cost:null,retailMarkup:45,wholesaleMarkup:null,hsn:"",reorder:null,opening:null,openingDate:today(),gst:null};
- const packs=p.opening===null?"":Math.floor(p.opening/(p.pack||1)),loose=p.opening===null?"":round(p.opening%(p.pack||1));
- modalBox(id?"Edit product":"Add product",'<form id="product-form"><input type="hidden" name="id" value="'+esc(p.id)+'"><div class="form-grid">'+field("Your product code",input("code",p.code,"text","required"))+field("Supplier code",input("supplierCode",p.supplierCode))+field("Opening / preferred supplier",supplierInput("supplierName",p.supplierName||""),true)+field("Product name / variant",input("name",p.name,"text","required"),true)+field("Stock unit",input("unit",p.unit,"text","required"))+field("Units per pack",input("pack",p.pack,"number",'min="1" step="1" required'))+'</div><div class="photo-field">'+thumb(p)+field("Product photo (optional)",'<input type="file" name="photoFile" accept="image/jpeg,image/png,image/gif,image/webp"><small>Choose a photo up to 2 MB.</small>')+'</div><h3>Opening stock</h3><div class="form-grid">'+field("Opening date",input("openingDate",p.openingDate||today(),"date",'max="'+today()+'"'))+field("Complete packs",input("packs",packs,"number",'min="0" step="1"'))+field("Loose units",input("loose",loose,"number",'min="0" step="any"'))+'<div class="metric mini"><small>Total opening units</small><strong id="opening-preview">'+number(p.opening)+'</strong></div></div><p class="hint">Leave both quantities empty if the stock has not been counted; enter 0 for confirmed zero. Use corrections after transactions.</p><h3>Pricing</h3><div class="form-grid">'+field("Cost per source pack (₹)",input("cost",p.cost,"number",'min="0" step="any"'))+field("Retail markup %",input("retailMarkup",p.retailMarkup,"number",'min="0" step="any"'))+field("Wholesale markup %",input("wholesaleMarkup",p.wholesaleMarkup,"number",'min="0" step="any"'))+field("HSN",input("hsn",p.hsn))+field("GST %",input("gst",p.gst,"number",'min="0" max="100" step="any"'))+field("Custom low stock limit",input("reorder",p.reorder,"number",'min="0" step="any"'))+'</div><div class="price-preview" id="price-preview"></div><div id="modal-error"></div><div class="form-actions">'+btn("Cancel","close")+'<button class="button primary">Save product</button></div></form>');
+ const packs=p.opening===null?"":Math.floor(p.opening/(p.pack||1)),loose=p.opening===null?"":Number((p.opening-packs*(p.pack||1)).toFixed(9));
+ const locked=!!p.id&&(state.purchases.some(m=>m.productId===p.id)||state.invoices.some(i=>i.lines.some(l=>l.productId===p.id)));
+ const lock=locked?' readonly aria-readonly="true"':'';
+ const image=photoFor(p);
+ const editorThumb=image?'<span class="product-thumb"><img src="'+image+'" alt="Current product photo"></span>':'<span class="product-placeholder">—</span>';
+ modalBox(id?"Edit product":"Add product",'<form id="product-form" novalidate><input type="hidden" name="id" value="'+esc(p.id)+'"><div class="form-grid">'+field("Your product code",input("code",p.code,"text","required"))+field("Supplier code",input("supplierCode",p.supplierCode))+field("Opening / preferred supplier",supplierInput("supplierName",p.supplierName||""),true)+field("Product name / variant",input("name",p.name,"text","required"),true)+field("Stock unit",input("unit",p.unit,"text","required"+lock))+field("Units per pack",input("pack",p.pack,"number",'min="1" max="100000" step="1" required'+lock))+'</div><div class="photo-field">'+editorThumb+field("Product photo (optional)",'<input type="file" name="photoFile" accept="image/jpeg,image/png,image/gif,image/webp"><small>Choose a photo up to 2 MB.</small>')+'</div><h3>Opening stock</h3><div class="form-grid">'+field("Opening date",input("openingDate",p.openingDate||today(),"date",'max="'+today()+'"'+lock))+field("Complete packs",input("packs",packs,"number",'min="0" step="1"'+lock))+field("Loose units",input("loose",loose,"number",'min="0" step="any"'+lock))+'<div class="metric mini"><small>Total opening units</small><strong id="opening-preview">'+number(p.opening)+'</strong></div></div><p class="hint">Leave both quantities empty if the stock has not been counted; enter 0 for confirmed zero.'+(locked?' Stock unit, pack and opening count are locked after transactions. Use Purchases → Add or Remove stock for adjustments.':'')+'</p><h3>Pricing</h3><div class="form-grid">'+field("Cost per source pack (₹)",input("cost",p.cost,"number",'min="0" step="any"'))+field("Retail markup %",input("retailMarkup",p.retailMarkup,"number",'min="0" step="any"'))+field("Wholesale markup %",input("wholesaleMarkup",p.wholesaleMarkup,"number",'min="0" step="any"'))+field("Retail selling price / pack (₹)",input("retailPrice",rate(p,"Retail","Pack"),"number",'min="0" step="0.01"'))+field("Wholesale selling price / pack (₹)",input("wholesalePrice",rate(p,"Wholesale","Pack"),"number",'min="0" step="0.01"'))+field("HSN",input("hsn",p.hsn))+field("GST %",input("gst",p.gst,"number",'min="0" max="100" step="any"'))+field("Custom low stock limit",input("reorder",p.reorder,"number",'min="0" step="any"'))+'</div><div class="price-preview" id="price-preview"></div><p class="hint">Edit the markup or the selling price per pack. The other field and per-unit price recalculate together.</p></form>','<div class="dialog-footer" style="display:block;flex-shrink:0"><div id="modal-error" role="alert"></div><div class="form-actions" style="margin-top:0">'+btn("Cancel","close")+'<button id="save-product" type="submit" form="product-form" class="button primary">Save product</button></div></div>');
  productPreview();
 }
-function productPreview(){const f=$("#product-form");if(!f)return;const x=formData(f),opening=x.packs===""&&x.loose===""?null:Number(x.packs||0)*Number(x.pack||0)+Number(x.loose||0),p={...x,pack:x.pack?Number(x.pack):null,cost:x.cost===""?null:Number(x.cost),retailMarkup:x.retailMarkup===""?null:Number(x.retailMarkup),wholesaleMarkup:x.wholesaleMarkup===""?null:Number(x.wholesaleMarkup)};$("#opening-preview").textContent=number(opening);$("#price-preview").innerHTML='<div><small>Retail unit / pack</small><b>'+money(rate(p,"Retail","Unit"))+' / '+money(rate(p,"Retail","Pack"))+'</b></div><div><small>Wholesale unit / pack</small><b>'+money(rate(p,"Wholesale","Unit"))+' / '+money(rate(p,"Wholesale","Pack"))+'</b></div>'}
+function productOpening(x,original){
+ if(x.packs===""&&x.loose==="")return null;
+ if(original&&original.opening!==null&&Number(x.pack)===original.pack){
+   const packs=Math.floor(original.opening/original.pack), loose=Number((original.opening-packs*original.pack).toFixed(9));
+   if(Number(x.packs||0)===packs&&Number(x.loose||0)===loose)return original.opening;
+ }
+ return Number((Number(x.packs||0)*Number(x.pack||0)+Number(x.loose||0)).toFixed(9));
+}
+function updatePriceFields(f,edited){
+ for(const channel of ["retail","wholesale"]){
+   const price=f.elements[channel+"Price"],markup=f.elements[channel+"Markup"],cost=Number(f.elements.cost.value);
+   if(edited===price.name){
+     const amount=price.valueAsNumber;
+     if(price.value===""&&!price.validity.badInput){markup.value="";price.setCustomValidity("");continue}
+     if(!Number.isFinite(amount)||!f.elements.cost.value||cost<=0||amount<cost){
+       price.setCustomValidity("Enter a positive pack cost first. Selling price must be at least the pack cost.");continue;
+     }
+     price.setCustomValidity("");
+     markup.value=String(Number(((amount/cost-1)*100).toFixed(10)));
+   }else if(!edited||["cost","pack",channel+"Markup"].includes(edited)){
+     price.setCustomValidity("");
+     const m=markup.valueAsNumber;
+     price.value=f.elements.cost.value!==""&&Number.isFinite(cost)&&markup.value!==""&&Number.isFinite(m)?round(cost*(1+m/100)):"";
+   }
+ }
+}
+function productPreview(edited=""){
+ const f=$("#product-form");if(!f)return;
+ updatePriceFields(f,edited);
+ const x=formData(f),original=state.products.find(p=>p.id===x.id),opening=productOpening(x,original),p={...x,pack:x.pack?Number(x.pack):null,cost:x.cost===""?null:Number(x.cost),retailMarkup:x.retailMarkup===""?null:Number(x.retailMarkup),wholesaleMarkup:x.wholesaleMarkup===""?null:Number(x.wholesaleMarkup)};
+ $("#opening-preview").textContent=number(opening);
+ $("#price-preview").innerHTML='<div><small>Retail unit / pack</small><b>'+money(rate(p,"Retail","Unit"))+' / '+money(rate(p,"Retail","Pack"))+'</b></div><div><small>Wholesale unit / pack</small><b>'+money(rate(p,"Wholesale","Unit"))+' / '+money(rate(p,"Wholesale","Pack"))+'</b></div>';
+}
+function productError(message){const el=$("#modal-error");if(el)el.innerHTML=message?'<div class="alert error">'+esc(message)+'</div>':"";}
+function validateProductForm(f){
+ const invalid=[...f.elements].find(el=>el.willValidate&&!el.validity.valid);
+ if(!invalid)return true;
+ const label=invalid.closest(".field")?.querySelector("span")?.textContent||invalid.name;
+ productError(label+": "+invalid.validationMessage);invalid.focus();invalid.reportValidity();return false;
+}
 function renderPurchases(el){
  el.innerHTML=heading("Purchases","Receive stock, record adjustments and supplier returns.")+'<section class="panel form-panel"><h2>New stock movement</h2><form id="purchase-form"><div class="form-grid three">'+field("Product",dropdown("productId","",'required'),true)+field("Date",input("date",today(),"date",'required max="'+today()+'"'))+field("Movement",select("kind",owner()?["Purchase","Add stock","Remove stock","Supplier return"]:["Purchase"],"Purchase"))+field("Supplier name",supplierInput("supplier","",'required'))+field("Complete packs",input("packs",0,"number",'required min="0" step="1"'))+field("Loose units",input("loose",0,"number",'required min="0" step="any"'))+(owner()?field("Cost/pack (₹)",input("cost","","number",'min="0" step="any"')):"")+field("Remarks",input("notes"),true)+'</div><div class="form-actions">'+(owner()?'<label class="check"><input name="updateCost" type="checkbox" checked> Update current cost for purchases</label>':'<span class="muted">Owner will complete purchase cost.</span>')+'<strong id="movement-preview">0 base units</strong><button class="button primary">Save movement</button></div></form></section><section class="panel"><div class="section-heading"><h2>Stock movement history</h2>'+select("purchaseSupplierFilter",supplierOptions(),purchaseSupplierFilter,'id="purchase-supplier-filter" aria-label="Filter movement history by supplier"')+'</div><div id="purchase-history">'+movementTable(state.purchases.filter(m=>supplierMatches(m.supplier,purchaseSupplierFilter)))+'</div></section>';
 }
@@ -203,16 +246,74 @@ function printReceipt(id){
 }
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function csv(name,rows){download(name,"\ufeff"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/^[=+@-]/,m=>typeof v==="number"?m:"'"+m).replaceAll('"','""')+'"').join(",")).join("\r\n"),"text/csv")}
+function sameProduct(a,b){
+ if(!a||!b)return a===b;
+ const keys=["id","code","supplierCode","supplierName","name","unit","pack","cost","retailMarkup","wholesaleMarkup","hsn","reorder","opening","openingDate","gst"];
+ return keys.every(k=>(a[k]??"")===(b[k]??""));
+}
 async function mutate(action,payload){
- if(busy)return false;if(!owner()&&!["invoice","purchase"].includes(action)){notify("Owner access required.",true);return false}busy=true;notify("");
- try{Calc.apply(state,action,payload);state=await DB.save(state.revision,action,payload);busy=false;message=action==="invoice"?"Invoice saved and stock updated.":"Changes saved.";return true}
- catch(e){notify(e.message,true);if($("#modal-error"))$("#modal-error").innerHTML='<div class="alert error">'+esc(e.message)+'</div>';return false}finally{busy=false}
+ if(busy)return false;
+ if(!owner()&&!["invoice","purchase"].includes(action)){notify("Owner access required.",true);return false}
+ busy=true;notify("");
+ const before=state,original=action==="product"?before.products.find(p=>p.id===payload.id):null;
+ try{
+   Calc.apply(state,action,payload);
+   try{state=await DB.save(state.revision,action,payload)}
+   catch(e){
+     if(action!=="product"||!/changed on another device|refresh your inventory/i.test(e.message))throw e;
+     const latest=await DB.load(state.revision),current=latest.products.find(p=>p.id===payload.id);
+     state=latest;
+     if(!sameProduct(original,current)||(Object.hasOwn(payload,"photo")&&before.photos?.[payload.id]!==latest.photos?.[payload.id])){
+       const form=$("#product-form");if(form)form.dataset.conflict="1";
+       throw Error("This product was changed on another device. Close and reopen the product to review the latest values. Your current entries are still here.");
+     }
+     Calc.apply(state,action,payload);
+     state=await DB.save(state.revision,action,payload);
+   }
+   message=action==="invoice"?"Invoice saved and stock updated.":action==="product"?"Product saved. Inventory and selling prices have been updated.":"Changes saved.";
+   return true;
+ }catch(e){notify(e.message,true);productError(e.message);return false}
+ finally{busy=false}
+}
+let syncing=false;
+async function syncWorkspace({force=false,redraw=true}={}){
+ if(!state||busy||syncing||DB.isDemo()||modal.innerHTML)return false;
+ syncing=true;const before=state;
+ try{
+   const latest=await DB.load(force?undefined:before.revision);
+   // A late background request must never overwrite a newer saved revision or an active form.
+   if(!state||busy||state!==before||modal.innerHTML)return false;
+   const changed=latest.revision!==before.revision;
+   if(changed||force){state=latest;if(redraw)render();}
+   return true;
+ }catch(err){
+   if(!state||state!==before)return false;
+   if(/not been enabled|sign in first|sign in again|token|jwt/i.test(err.message)){await DB.logout();state=null;draft=newInvoice();appliedCustomerKey=lastPartyName="";screenLogin(err.message)}
+   else if(force)notify("Refresh failed: "+err.message,true);
+   return false;
+ }finally{syncing=false}
 }
 document.addEventListener("submit",async e=>{
  e.preventDefault();const f=e.target;
  if(f.id==="login-form"){try{const x=formData(f);user=await DB.login(x.email,x.password);state=await DB.load();tab="Dashboard";render()}catch(err){screenLogin(err.message)}return}
  if(!state)return;
- if(f.id==="product-form"){if(!owner())return;const x=formData(f),file=f.querySelector('[name=photoFile]')?.files[0];delete x.photoFile;if(file){if(file.size>2000000||!["image/jpeg","image/png","image/gif","image/webp"].includes(file.type)){notify("Choose JPG, PNG, GIF or WebP up to 2 MB.",true);return}x.photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)})}x.opening=x.packs===""&&x.loose===""?null:Number(x.packs||0)*Number(x.pack||0)+Number(x.loose||0);if(await mutate("product",x)){modal.innerHTML="";render()}return}
+ if(f.id==="product-form"){
+   if(!owner()||busy||f.dataset.saving==="1"||f.dataset.conflict==="1")return;
+   productError("");if(!validateProductForm(f))return;
+   const x=formData(f),file=f.querySelector('[name=photoFile]')?.files[0],save=$("#save-product");
+   delete x.photoFile;delete x.retailPrice;delete x.wholesalePrice;
+   x.opening=productOpening(x,state.products.find(p=>p.id===x.id));
+   f.dataset.saving="1";save.disabled=true;save.textContent="Saving…";
+   try{
+     if(file){
+       if(file.size>2000000||!["image/jpeg","image/png","image/gif","image/webp"].includes(file.type))throw Error("Choose JPG, PNG, GIF or WebP up to 2 MB.");
+       x.photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("Could not read this photo."));reader.readAsDataURL(file)});
+     }
+     if(await mutate("product",x)){modal.innerHTML="";render();$("#notice")?.scrollIntoView?.({block:"nearest"});}
+   }catch(err){productError(err.message);}
+   finally{if(save.isConnected){save.disabled=f.dataset.conflict==="1";save.textContent=save.disabled?"Reopen product to save":"Save product";f.dataset.saving="0";}}
+   return
+ }
  if(f.id==="purchase-form"){const x=formData(f);x.updateCost=!!f.querySelector("[name=updateCost]")?.checked;if(await mutate("purchase",x))render();return}
  if(f.id==="purchase-cost-form"){const x=formData(f);x.updateCost=!!f.querySelector("[name=updateCost]")?.checked;if(await mutate("purchase-cost",x)){modal.innerHTML="";render()}return}
  if(f.id==="team-form"){try{teamData=await DB.team("add",formData(f).email);notify("Staff access enabled.");renderTeam($("#screen"))}catch(e){notify(e.message,true)}return}
@@ -222,7 +323,7 @@ document.addEventListener("submit",async e=>{
 });
 document.addEventListener("input",e=>{
  const t=e.target;if(t.id==="product-search"){search=t.value;page=0;updateList()}
- if(t.closest("#product-form"))productPreview();
+ if(t.closest("#product-form")){if($("#product-form").dataset.conflict!=="1")productError("");productPreview(t.name);}
  if(t.closest("#invoice-form")){if(t.name==="party")matchCustomer();invoicePreview();}
  if(t.closest("#purchase-form")){const f=$("#purchase-form"),x=formData(f),p=state.products.find(p=>p.id===x.productId);$("#movement-preview").textContent=number(Number(x.packs||0)*(p?.pack||0)+Number(x.loose||0))+" base units"}
 });
@@ -236,16 +337,27 @@ document.addEventListener("change",e=>{const t=e.target;
  if(t.closest("#invoice-form")&&["productId","basis","channel"].includes(t.name)){const tr=t.closest("tr");if(tr){tr.querySelector('[name=override]').value="";if(t.name==="productId")tr.querySelector('[name=gst]').value="";invoicePreview()}}
 });
 document.addEventListener("click",async e=>{
- const b=e.target.closest("[data-action]");if(!b||busy)return;const a=b.dataset.action;
+ const b=e.target.closest("[data-action]");if(!b||busy||$("#product-form")?.dataset.saving==="1")return;const a=b.dataset.action;
  if(a==="demo"){DB.startDemo();state=await DB.load();user=null;tab="Dashboard";render();return}
  if(a==="logout"){await DB.logout();state=null;draft=newInvoice();appliedCustomerKey=lastPartyName="";modal.innerHTML="";screenLogin();return}
  if(!state)return;
- if(a==="nav"||a==="new-invoice"){if(a==="nav"&&!tabs().includes(b.dataset.tab))return;if(tab==="New invoice")draft=collectInvoice();tab=a==="new-invoice"?"New invoice":b.dataset.tab;page=0;search="";filter="All statuses";message=error="";render()}
- if(a==="refresh"){try{if(tab==="New invoice")draft=collectInvoice();state=await DB.load();notify("Inventory refreshed.");render()}catch(err){if(/not been enabled|sign in first|token|jwt/i.test(err.message)){await DB.logout();state=null;screenLogin(err.message)}else notify(err.message,true)}}
+ if(a==="nav"||a==="new-invoice"){
+   if(a==="nav"&&!tabs().includes(b.dataset.tab))return;
+   if(tab==="New invoice")draft=collectInvoice();
+   tab=a==="new-invoice"?"New invoice":b.dataset.tab;page=0;search="";filter="All statuses";message=error="";
+   // Load recent committed prices before displaying another screen.
+   if(!DB.isDemo()){busy=true;try{state=await DB.load(state.revision)}catch(err){notify("Refresh failed: "+err.message,true)}finally{busy=false}}
+   render()
+ }
+ if(a==="refresh"){
+   if(tab==="New invoice")draft=collectInvoice();
+   if(DB.isDemo()){state=await DB.load();notify("Inventory refreshed.");render()}
+   else if(await syncWorkspace({force:true,redraw:false})){notify("Inventory refreshed.");render()}
+ }
  if(a==="status"){tab="Inventory";filter=b.dataset.filter;page=0;render()}
  if(a==="prev"||a==="next"){page=Math.max(0,page+(a==="next"?1:-1));updateList()}
  if(a==="add-product"||a==="edit-product")productEditor(b.dataset.id);
- if(a==="close")modal.innerHTML="";
+ if(a==="close"){const wasProduct=!!$("#product-form");modal.innerHTML="";if(wasProduct&&state)render()}
  if(a==="show-photo"){const p=state.products.find(p=>p.id===b.dataset.id),src=photoFor(p);if(src)modalBox(p.name,'<img class="large-product-photo" alt="'+esc(p.name)+'" src="'+src+'">')}
  if(a==="purchase-cost"&&owner()){const m=state.purchases.find(x=>x.id===b.dataset.id);if(m)modalBox("Purchase cost",'<form id="purchase-cost-form"><input type="hidden" name="id" value="'+esc(m.id)+'">'+field("Cost per source pack (₹)",input("cost",m.cost,"number",'required min="0" step="any"'))+'<label class="check"><input type="checkbox" name="updateCost"> Also update current product cost</label><div id="modal-error"></div><button class="button primary">Save cost</button></form>')}
  if(a==="revoke-staff"&&owner()){if(!confirm("Remove this staff member’s access to the inventory?"))return;try{teamData=await DB.team("remove",b.dataset.email);notify("Staff access removed.");renderTeam($("#screen"))}catch(e){notify(e.message,true)}}
@@ -265,8 +377,7 @@ document.addEventListener("click",async e=>{
 });
 initialize();
 
-// Returning to a read-only view refreshes shared stock; active forms are not overwritten.
-document.addEventListener("visibilitychange",async()=>{
-  if(document.visibilityState!=="visible"||!state||busy||DB.isDemo()||modal.innerHTML||!["Dashboard","Inventory","Sales","Products & opening","Customers"].includes(tab))return;
-  try {state=await DB.load();render()} catch(err){if(/not been enabled|sign in first|sign in again|token|jwt/i.test(err.message)){await DB.logout();state=null;draft=newInvoice();appliedCustomerKey=lastPartyName="";modal.innerHTML="";screenLogin(err.message)}else notify("Refresh needed: "+err.message,true)}
-});
+// Keep read-only screens synchronized without overwriting active billing or purchase forms.
+const autoSync=()=>{if(document.visibilityState==="visible"&&state&&!busy&&!DB.isDemo()&&!modal.innerHTML&&["Dashboard","Inventory","Sales","Products & opening","Customers","Suppliers"].includes(tab))syncWorkspace()};
+document.addEventListener("visibilitychange",autoSync);
+setInterval(autoSync,30000);

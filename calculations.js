@@ -1,7 +1,7 @@
 /* Product, stock and invoice calculations. Used by the UI and the local demo. */
 (function (root) {
   "use strict";
-  const today = () => new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Kolkata", year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  const today = () => {const fields=Object.fromEntries(new Intl.DateTimeFormat("en",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return fields.year+"-"+fields.month+"-"+fields.day;};
   const round = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
   const number = n => n == null ? "—" : new Intl.NumberFormat("en-IN", {maximumFractionDigits:3}).format(n);
   const money = n => n == null ? "—" : new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(n);
