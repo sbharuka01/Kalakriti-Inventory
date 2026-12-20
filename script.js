@@ -294,10 +294,10 @@ async function syncWorkspace({force=false,redraw=true}={}){
  }finally{syncing=false}
 }
 document.addEventListener("submit",async e=>{
- e.preventDefault();const f=e.target;
- if(f.id==="login-form"){try{const x=formData(f);user=await DB.login(x.email,x.password);state=await DB.load();tab="Dashboard";render()}catch(err){screenLogin(err.message)}return}
+ e.preventDefault();const f=e.target,formId=f.getAttribute("id");
+ if(formId==="login-form"){try{const x=formData(f);user=await DB.login(x.email,x.password);state=await DB.load();tab="Dashboard";render()}catch(err){screenLogin(err.message)}return}
  if(!state)return;
- if(f.id==="product-form"){
+ if(formId==="product-form"){
    if(!owner()||busy||f.dataset.saving==="1"||f.dataset.conflict==="1")return;
    productError("");if(!validateProductForm(f))return;
    const x=formData(f),file=f.querySelector('[name=photoFile]')?.files[0],save=$("#save-product");
@@ -314,12 +314,12 @@ document.addEventListener("submit",async e=>{
    finally{if(save.isConnected){save.disabled=f.dataset.conflict==="1";save.textContent=save.disabled?"Reopen product to save":"Save product";f.dataset.saving="0";}}
    return
  }
- if(f.id==="purchase-form"){const x=formData(f);x.updateCost=!!f.querySelector("[name=updateCost]")?.checked;if(await mutate("purchase",x))render();return}
- if(f.id==="purchase-cost-form"){const x=formData(f);x.updateCost=!!f.querySelector("[name=updateCost]")?.checked;if(await mutate("purchase-cost",x)){modal.innerHTML="";render()}return}
- if(f.id==="team-form"){try{teamData=await DB.team("add",formData(f).email);notify("Staff access enabled.");renderTeam($("#screen"))}catch(e){notify(e.message,true)}return}
- if(f.id==="password-form"){const x=formData(f);if(x.password!==x.confirm){notify("Passwords do not match.",true);return}try{await DB.changePassword(x.password);f.reset();notify("Password changed.")}catch(e){notify(e.message,true)}return}
- if(f.id==="settings-form"){if(await mutate("settings",formData(f)))render();return}
- if(f.id==="invoice-form"){const x=collectInvoice();if(await mutate("invoice",x)){const i=state.invoices.find(i=>i.number.toLowerCase()===x.number.trim().toLowerCase());draft=newInvoice();appliedCustomerKey=lastPartyName="";render();if(i)printReceipt(i.id)}}
+ if(formId==="purchase-form"){const x=formData(f);x.updateCost=!!f.querySelector("[name=updateCost]")?.checked;if(await mutate("purchase",x))render();return}
+ if(formId==="purchase-cost-form"){const x=formData(f);x.updateCost=!!f.querySelector("[name=updateCost]")?.checked;if(await mutate("purchase-cost",x)){modal.innerHTML="";render()}return}
+ if(formId==="team-form"){try{teamData=await DB.team("add",formData(f).email);notify("Staff access enabled.");renderTeam($("#screen"))}catch(e){notify(e.message,true)}return}
+ if(formId==="password-form"){const x=formData(f);if(x.password!==x.confirm){notify("Passwords do not match.",true);return}try{await DB.changePassword(x.password);f.reset();notify("Password changed.")}catch(e){notify(e.message,true)}return}
+ if(formId==="settings-form"){if(await mutate("settings",formData(f)))render();return}
+ if(formId==="invoice-form"){const x=collectInvoice();if(await mutate("invoice",x)){const i=state.invoices.find(i=>i.number.toLowerCase()===x.number.trim().toLowerCase());draft=newInvoice();appliedCustomerKey=lastPartyName="";render();if(i)printReceipt(i.id)}}
 });
 document.addEventListener("input",e=>{
  const t=e.target;if(t.id==="product-search"){search=t.value;page=0;updateList()}
