@@ -8,7 +8,13 @@
   const bankFields = [["accountName","Account holder name",120],["bankName","Bank name",120],["accountNumber","Account number",40],["ifsc","IFSC code",20],["branch","Branch",100],["upi","UPI ID (optional)",120]];
   const defaults = {store:"The Kalakriti",address:"",gstin:"",phone:"",low:5,dead:90,...Object.fromEntries(bankFields.map(([key])=>[key,""]))};
   function nextInvoiceNumber(invoices){let max=0n;for(const i of invoices){const match=/^INV-(\d+)$/i.exec(String(i.number??"").trim());if(match){const n=BigInt(match[1]);if(n>max)max=n}}return "INV-"+String(max+1n).padStart(2,"0");}
-  const empty = () => ({revision:0,settings:{...defaults},products:[],purchases:[],invoices:[]});
+  const invoiceNumbers=s=>[...s.invoices,...(s.voidedInvoices||[]),...(s.voidedInvoiceNumbers||[]).map(number=>({number}))];
+  const allInvoiceProducts=s=>[...s.invoices,...(s.voidedInvoices||[]),...(s.invoiceAudit||[]).map(a=>a.before)];
+  const empty = () => ({revision:0,settings:{...defaults,logoKey:""},products:[],purchases:[],invoices:[],voidedInvoices:[],invoiceAudit:[]});
+  const stockRound=n=>Number(Number(n).toFixed(6));
+  function packBalance(stock,pack){if(stock==null||!Number.isFinite(Number(stock))||!pack||stock<0)return null;const normalized=stockRound(stock),packs=Math.floor(normalized/Number(pack));return {packs,loose:stockRound(normalized-packs*Number(pack))}}
+  function packText(stock,pack){const v=packBalance(stock,pack);return v?number(v.packs)+" pk + "+number(v.loose)+" loose":"—";}
+  function validLogo(src){return typeof src==="string"&&src.length<=350000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src)}
   const uid = () => typeof crypto!=="undefined"&&crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+"-"+Math.random().toString(36).slice(2);
   const fail = msg => { throw new Error(msg); };
   const text = (x,max=300) => String(x??"").trim().slice(0,max);
@@ -20,8 +26,8 @@
   function stats(p,s) {
     const movements=s.purchases.filter(x=>x.productId===p.id);
     const lines=s.invoices.flatMap(i=>i.lines.filter(l=>l.productId===p.id).map(l=>({date:i.date,qty:l.baseQty})));
-    const sales=lines.reduce((a,b)=>a+b.qty,0), latest=lines.map(l=>l.date).sort().at(-1)||"";
-    const stock=p.opening===null?null:Math.round((p.opening+movements.reduce((a,x)=>a+x.qty,0)-sales)*1e6)/1e6;
+    const sales=lines.reduce((a,b)=>a+Number(b.qty),0), latest=lines.map(l=>l.date).sort().at(-1)||"";
+    const stock=p.opening===null?null:stockRound(Number(p.opening)+movements.reduce((a,x)=>a+Number(x.qty),0)-sales);
     const base=latest||p.openingDate, age=base?Math.max(0,Math.floor((Date.parse(today())-Date.parse(base))/86400000)):null;
     const low=stock!==null&&stock<(p.reorder??s.settings.low), dead=stock!==null&&stock>0&&age!==null&&age>=s.settings.dead;
     const remark=!p.pack||!p.unit?"Confirm unit / pack":stock===null?"Count opening stock":stock<0?"Check stock":stock===0?"Out of stock":low&&dead?"Low / dead stock":low?"Low qty":dead?"Dead stock":"In stock";
@@ -43,14 +49,14 @@
   function apply(current,action,payload) {
     const s=structuredClone(current);
     if(action==="import") {
-      if(s.products.length||s.purchases.length||s.invoices.length)fail("Import is allowed only into a new, empty inventory.");
+      if(s.products.length||s.purchases.length||invoiceNumbers(s).length)fail("Import is allowed only into a new, empty inventory.");
       if(!Array.isArray(payload)||payload.length<1||payload.length>3000)fail("Select a valid product JSON file (1–3000 products).");
       s.products=payload.map(x=>normalizeProduct(x,true));
       if(new Set(s.products.map(p=>p.code.toLowerCase())).size!==s.products.length||new Set(s.products.map(p=>p.id)).size!==s.products.length)fail("Imported products contain duplicate codes or IDs.");
     } else if(action==="product"){
       const old=s.products.find(p=>p.id===payload.id), p=normalizeProduct(payload);
       if(s.products.some(x=>x.id!==p.id&&x.code.toLowerCase()===p.code.toLowerCase()))fail("Product code already exists.");
-      const used=old&&(s.purchases.some(x=>x.productId===p.id)||s.invoices.some(i=>i.lines.some(l=>l.productId===p.id)));
+      const used=old&&(s.purchases.some(x=>x.productId===p.id)||allInvoiceProducts(s).some(i=>i.lines.some(l=>l.productId===p.id)));
       if(used&&(old.pack!==p.pack||old.unit!==p.unit||old.opening!==p.opening||old.openingDate!==p.openingDate))fail("After transactions, use stock adjustments; unit, pack and opening stock are locked.");
       if(old)s.products=s.products.map(x=>x.id===p.id?p:x);else s.products.push(p);
     } else if(action==="purchase"){
@@ -65,11 +71,18 @@
     } else if(action==="purchase-cost"){
       const m=s.purchases.find(x=>x.id===payload.id&&x.kind==="Purchase");if(!m)fail("Purchase not found.");
       m.cost=value(payload.cost,"cost per pack",false);if(payload.updateCost){const p=s.products.find(x=>x.id===m.productId);if(p)p.cost=m.cost;}
-    } else if(action==="invoice"){
+    } else if(action==="invoice-void"){
+      const i=s.invoices.find(i=>i.id===payload.id),reason=text(payload.reason,500);if(!i||!reason)fail("Select an invoice and enter a cancellation reason.");
+      s.voidedInvoices=[...(s.voidedInvoices||[]),{...i,voidedAt:new Date().toISOString(),voidReason:reason}];s.invoices=s.invoices.filter(v=>v.id!==i.id);
+    } else if(action==="invoice"||action==="invoice-edit"){
+      const prior=action==="invoice-edit"?s.invoices.find(i=>i.id===payload.id):null,originalInvoices=s.invoices,reason=text(payload.reason,500);
+      if(action==="invoice-edit"&&(!prior||!reason))fail("Select an invoice and enter a revision reason.");
+      if(prior){if(prior.number!==text(payload.number,65))fail("Saved invoice numbers cannot be changed.");s.invoices=s.invoices.filter(i=>i.id!==prior.id);}
+      const store=prior?.store??s.settings;
       const x=payload,number=text(x.number,65),party=text(x.party,200),d=date(x.date),taxMode=text(x.taxMode,25);
-      if(!number||!party||!s.settings.address)fail("Enter invoice no., party and your store address in Settings.");
-      if(s.invoices.some(i=>i.number.toLowerCase()===number.toLowerCase()))fail("Invoice number already exists.");
-      if(!["No GST","CGST + SGST","IGST"].includes(taxMode)||taxMode!=="No GST"&&!s.settings.gstin)fail("Set valid GST treatment and store GSTIN.");
+      if(!number||!party||!store.address)fail("Enter invoice no., party and your store address in Settings.");
+      if(invoiceNumbers(s).some(i=>i.number.toLowerCase()===number.toLowerCase()))fail("Invoice number already exists.");
+      if(!["No GST","CGST + SGST","IGST"].includes(taxMode)||taxMode!=="No GST"&&!store.gstin)fail("Set valid GST treatment and store GSTIN.");
       if(!Array.isArray(x.lines)||!x.lines.length||x.lines.length>50)fail("Add 1–50 items.");
       const requested={};const lines=x.lines.map(l=>{
         const p=s.products.find(p=>p.id===l.productId);if(!p||!p.pack||p.opening===null||d<p.openingDate)fail("Confirm opening stock for selected product.");
@@ -79,11 +92,14 @@
         const r=value(l.override,"rate")??rate(p,channel,basis),gst=taxMode==="No GST"?0:value(l.gst,"GST rate")??p.gst;
         if(r==null||gst==null||gst>100)fail("Set selling rate and GST for "+p.name);
         const taxable=round(qty*r),tax=round(taxable*gst/100);
-        return {productId:p.id,code:p.code,name:p.name,hsn:p.hsn,unit:p.unit,channel,basis,qty,baseQty,unitCost:p.cost==null?null:p.cost/p.pack,rate:r,gst,taxable,tax,total:round(taxable+tax)};
+        const prev=prior&&l.originalLine!==""&&l.originalLine!=null?prior.lines[Number(l.originalLine)]:null,matched=prev&&prev.productId===p.id&&prev.channel===channel&&prev.basis===basis;
+        return {productId:p.id,code:matched?prev.code:p.code,name:matched?prev.name:p.name,hsn:matched?prev.hsn:p.hsn,unit:matched?prev.unit:p.unit,channel,basis,qty,baseQty,unitCost:matched?prev.unitCost:p.cost==null?null:p.cost/p.pack,rate:r,gst,taxable,tax,total:round(taxable+tax)};
       });
-      s.invoices.push({id:uid(),number,party,date:d,address:text(x.address,400),gstin:text(x.gstin,30),phone:text(x.phone,40),taxMode,lines,store:{...s.settings},taxable:round(lines.reduce((a,l)=>a+l.taxable,0)),tax:round(lines.reduce((a,l)=>a+l.tax,0)),total:round(lines.reduce((a,l)=>a+l.total,0))});
+      const bill={id:prior?.id||uid(),number,party,date:d,address:text(x.address,400),gstin:text(x.gstin,30),phone:text(x.phone,40),taxMode,lines,store:{...store},taxable:round(lines.reduce((a,l)=>a+l.taxable,0)),tax:round(lines.reduce((a,l)=>a+l.tax,0)),total:round(lines.reduce((a,l)=>a+l.total,0))};
+      if(prior){bill.updatedAt=new Date().toISOString();s.invoices=originalInvoices.map(i=>i.id===prior.id?bill:i);s.invoiceAudit=[...(s.invoiceAudit||[]),{invoiceId:prior.id,before:prior,reason,changedAt:bill.updatedAt}];}else s.invoices.push(bill);
     } else if(action==="settings"){
       const x=payload;const oldSettings=s.settings;s.settings={store:text(x.store,120),address:text(x.address,500),gstin:text(x.gstin,30),phone:text(x.phone,40),low:value(x.low,"low limit",false),dead:value(x.dead,"dead stock days",false,true)};if(!s.settings.store||s.settings.dead<1)fail("Enter store name and positive dead stock days.");for(const [key,,limit] of bankFields)s.settings[key]=text(Object.hasOwn(x,key)?x[key]:oldSettings[key],limit);
+      s.settings.logoKey=oldSettings.logoKey||"";if(Object.hasOwn(x,"logoImage")){if(x.logoImage==="")s.settings.logoKey="";else{if(!validLogo(x.logoImage))fail("Choose a valid PNG, JPG or WebP logo under 250 KB.");s.settings.logoKey="__logo__:"+uid();s.photos={...(s.photos||{}),[s.settings.logoKey]:x.logoImage};}}
     } else fail("Invalid action.");
     s.revision++;return s;
   }
@@ -110,5 +126,5 @@
     s.purchases.forEach(m=>add(m.supplier,"movement",m.id));
     return [...list.values()].sort((a,b)=>a.name.localeCompare(b.name));
   }
-  root.Calc={today,round,number,money,defaults,bankFields,nextInvoiceNumber,empty,stats,rate,apply,normalizeProduct,normalizeName,customers,suppliers};
+  root.Calc={today,round,number,money,defaults,bankFields,nextInvoiceNumber,invoiceNumbers,allInvoiceProducts,packText,packBalance,stockRound,validLogo,empty,stats,rate,apply,normalizeProduct,normalizeName,customers,suppliers};
 })(typeof window!=="undefined"?window:globalThis);

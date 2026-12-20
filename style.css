@@ -1218,3 +1218,21 @@ button.dashboard-metric:hover{border-color:#7c9a87;box-shadow:0 3px 15px rgba(31
   .receipt-items td:nth-child(n+4){white-space:nowrap}
   .receipt-bank,.receipt-balance,.receipt-total,.bill-to{break-inside:avoid}
 }
+
+/* Live stock balances, invoice maintenance, and private store branding. */
+.stock-readout{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;margin:18px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.stock-readout>div{display:flex;flex-direction:column;gap:4px}
+.stock-readout strong{font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.stock-readout small{font-size:.82rem}
+.invoice-actions,.receipt-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.invoice-actions{gap:7px}
+.button.danger{color:#9f222c;border-color:#dcb2b6;background:transparent}
+.button.danger:hover{background:#fbe6e7}
+:root[data-theme="dark"] .button.danger{color:#ffabb0;border-color:#79434b}
+:root[data-theme="dark"] .button.danger:hover{background:#51252b}
+.logo-editor{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:8px 0}
+.logo-editor .brandmark{width:90px;height:90px}
+.logo-editor .field{flex:1;min-width:200px;margin:0}
+.logo-reset{margin:8px 0 20px}
+.archive-mark{padding:12px;border:2px solid #9f222c;color:#9f222c;text-align:center;font-weight:700;margin-bottom:16px}
+@media(max-width:480px){.receipt-actions{gap:8px}.receipt-actions .button{padding-inline:10px}}
