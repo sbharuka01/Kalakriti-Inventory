@@ -1141,3 +1141,80 @@ button.dashboard-metric:hover{border-color:#7c9a87;box-shadow:0 3px 15px rgba(31
 .receipt-header .brandmark{width:50px;height:50px}
 @media(max-width:1100px){.dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard-columns{grid-template-columns:1fr}}
 @media(max-width:780px){.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.dashboard-metric{padding:13px;min-height:110px}.dashboard-metric strong{font-size:1.35rem}.brand .brandmark{width:42px;height:42px}.role-badge{padding:5px 8px;font-size:.75rem}.dashboard-columns{gap:10px}.dashboard-panel{padding:12px}.trend-chart{height:160px}.top-actions{gap:8px}}
+
+/* Product editor: separate channel pricing, then tax and photo. */
+.pricing-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.pricing-box{display:flex;flex-direction:column;gap:13px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--paper)}
+.pricing-box h4{margin:0;color:var(--green);font-size:1rem;font-weight:700}
+.pricing-result{background:var(--light);border-radius:8px;padding:11px;color:var(--green)}
+.pricing-result b{display:block;line-height:1.4;overflow-wrap:anywhere;margin-top:3px;font-variant-numeric:tabular-nums}
+.settings-hint{margin:0 0 12px}
+.number-warning{color:var(--red);font-weight:650}
+@media(max-width:480px){.pricing-columns{grid-template-columns:1fr}.pricing-box{padding:12px}}
+
+/* Dark mode is a local display preference, independent of data and invoice printing. */
+:root[data-theme="dark"]{
+  color-scheme:dark;--bg:#111a19;--paper:#202c2a;--ink:#eaf2ee;--muted:#adbbb5;
+  --line:#364542;--green:#a5d3ba;--light:#2c4038;--amber:#f0c688;--red:#f5a39b;
+}
+:root[data-theme="dark"] :is(.sidebar,.topbar,.metric,.panel,.login-card,.dialog,.options,.options button,.segmented,.button:not(.primary):not(.ghost)){
+  background:var(--paper);border-color:var(--line);color:var(--ink)
+}
+:root[data-theme="dark"] :is(input,select,textarea){background-color:#15211e;border-color:#43534e;color:var(--ink)}
+:root[data-theme="dark"] input::placeholder{color:#9aa9a1}
+:root[data-theme="dark"] :is(.field,nav button){color:var(--muted)}
+:root[data-theme="dark"] nav button.active{background:#30483d;color:#c5efd5}
+:root[data-theme="dark"] :is(.button:hover:not(.primary):not(:disabled),tbody tr:hover){background:var(--light)}
+:root[data-theme="dark"] :is(.button.primary,.segmented button.selected,.monogram){background:#aad7bd;color:#132820;border-color:#aad7bd}
+:root[data-theme="dark"] .button.primary:hover:not(:disabled){background:#c6ead3}
+:root[data-theme="dark"] thead{background:#2a3935;color:#c9d9d0}
+:root[data-theme="dark"] td{border-color:var(--line)}
+:root[data-theme="dark"] :is(.bar-track,.product-placeholder,.product-thumb){background:#2c3a36}
+:root[data-theme="dark"] :is(.alert.success,.pill.good){background:#2b4637;border-color:#477054;color:#b8e5c8}
+:root[data-theme="dark"] :is(.alert.warn,.pill.warn){background:#4a3a20;border-color:#756042;color:#f7d591}
+:root[data-theme="dark"] :is(.alert.error,.pill.bad,.floating-error){background:#472a28;border-color:#754841;color:#ffc4bc}
+:root[data-theme="dark"] .crumb{color:var(--muted)}
+
+/* A clean, A4-friendly invoice; white paper in both workspace themes. */
+.printable{--ink:#172b25;--muted:#606c65;--line:#dbe3df;--green:#244d3c;--light:#eef4ef;background:#fff;color:#172b25;color-scheme:light;padding:32px}
+.receipt-header{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(150px,1fr);align-items:start;gap:22px;border-bottom:2px solid #294d3d;padding-bottom:19px}
+.receipt-company{display:flex;gap:14px;align-items:flex-start;min-width:0}
+.receipt-company h2{font-size:1.25rem;margin:0 0 6px;overflow-wrap:anywhere}
+.receipt-company .brandmark{width:56px;height:56px;border-radius:8px}
+.receipt-company>div{min-width:0;overflow-wrap:anywhere}
+.receipt-meta h1{font-size:1.65rem;letter-spacing:-.025em;text-transform:none;font-weight:700;margin-bottom:12px}
+.receipt-meta dl,.receipt-bank dl{margin:0;display:grid;gap:6px}
+.receipt-meta dl>div{display:flex;justify-content:space-between;gap:12px}
+.receipt-meta dt,.receipt-bank dt{color:#637068;font-size:.77rem}
+.receipt-meta dd,.receipt-bank dd{margin:0;font-weight:650;font-size:.85rem;overflow-wrap:anywhere}
+.bill-to{background:#f1f5f2;border-radius:8px;padding:12px 15px;margin:20px 0;break-inside:avoid}
+.bill-to small{font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;font-weight:650;color:#637068;margin-bottom:5px}
+.bill-to strong{display:block;font-size:1.02rem;margin-bottom:4px}
+.bill-to div{overflow-wrap:anywhere}
+.receipt-items table{width:100%;font-size:.82rem;table-layout:auto}
+.receipt-items th,.receipt-items td{padding:10px 8px;vertical-align:top;border-bottom:1px solid #e1e6e2}
+.printable .receipt-items thead,.printable .receipt-items thead th{background:#edf2ee!important;color:#29463b!important}
+.printable tbody tr,.printable tbody tr:hover{background:#fff!important;color:#172b25}
+.receipt-items td:nth-child(n+4),.receipt-items th:nth-child(n+4){text-align:right;white-space:nowrap}
+.receipt-items td:nth-child(2){min-width:130px;overflow-wrap:anywhere}
+.receipt-balance{display:flex;justify-content:flex-end;margin-top:18px;break-inside:avoid}
+.receipt-total{color:#172b25;margin:0;min-width:255px;width:310px;max-width:100%}
+.receipt-total .total-due{background:#edf4ee;border:1px solid #d7e4da;border-radius:8px;padding:12px 14px;color:#244d3c;font-weight:700}
+.receipt-total .total-due b{font-size:1.35rem}
+.receipt-bank{margin-top:25px;border-top:1px solid #c6d4cb;padding-top:15px;break-inside:avoid}
+.receipt-bank h3{margin:0 0 10px;font-size:.95rem;color:#29463b}
+.receipt-bank dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px}
+.receipt-bank dl>div{display:grid;grid-template-columns:minmax(86px,.75fr) minmax(0,1fr);gap:7px;align-items:start}
+@media(max-width:560px){.printable{padding:15px}.receipt-header{grid-template-columns:1fr}.receipt-header>div:last-child{text-align:left}.receipt-meta dl>div{justify-content:flex-start}.receipt-bank dl{grid-template-columns:1fr}.receipt-company .brandmark{width:44px;height:44px}}
+@media print{
+  :root[data-theme="dark"],:root,body{color-scheme:light!important;background:#fff!important;color:#172b25!important}
+  #modal .dialog.receipt{background:#fff!important;border:0!important;width:100%!important;max-width:none;box-shadow:none!important;overflow:visible!important}
+  .printable{padding:0!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .receipt-header{grid-template-columns:minmax(0,1.5fr) minmax(145px,1fr);gap:16px;padding-bottom:12px}
+  .receipt-header>div:last-child{text-align:right}
+  .receipt-bank dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .receipt-items td,.receipt-items th{font-size:8.5pt;padding:7px 5px;white-space:normal}
+  .receipt-items td:nth-child(2){min-width:95px}
+  .receipt-items td:nth-child(n+4){white-space:nowrap}
+  .receipt-bank,.receipt-balance,.receipt-total,.bill-to{break-inside:avoid}
+}

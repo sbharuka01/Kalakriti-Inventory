@@ -5,7 +5,9 @@
   const round = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
   const number = n => n == null ? "—" : new Intl.NumberFormat("en-IN", {maximumFractionDigits:3}).format(n);
   const money = n => n == null ? "—" : new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(n);
-  const defaults = {store:"The Kalakriti",address:"",gstin:"",phone:"",low:5,dead:90};
+  const bankFields = [["accountName","Account holder name",120],["bankName","Bank name",120],["accountNumber","Account number",40],["ifsc","IFSC code",20],["branch","Branch",100],["upi","UPI ID (optional)",120]];
+  const defaults = {store:"The Kalakriti",address:"",gstin:"",phone:"",low:5,dead:90,...Object.fromEntries(bankFields.map(([key])=>[key,""]))};
+  function nextInvoiceNumber(invoices){let max=0n;for(const i of invoices){const match=/^INV-(\d+)$/i.exec(String(i.number??"").trim());if(match){const n=BigInt(match[1]);if(n>max)max=n}}return "INV-"+String(max+1n).padStart(2,"0");}
   const empty = () => ({revision:0,settings:{...defaults},products:[],purchases:[],invoices:[]});
   const uid = () => typeof crypto!=="undefined"&&crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+"-"+Math.random().toString(36).slice(2);
   const fail = msg => { throw new Error(msg); };
@@ -81,7 +83,7 @@
       });
       s.invoices.push({id:uid(),number,party,date:d,address:text(x.address,400),gstin:text(x.gstin,30),phone:text(x.phone,40),taxMode,lines,store:{...s.settings},taxable:round(lines.reduce((a,l)=>a+l.taxable,0)),tax:round(lines.reduce((a,l)=>a+l.tax,0)),total:round(lines.reduce((a,l)=>a+l.total,0))});
     } else if(action==="settings"){
-      const x=payload;s.settings={store:text(x.store,120),address:text(x.address,500),gstin:text(x.gstin,30),phone:text(x.phone,40),low:value(x.low,"low limit",false),dead:value(x.dead,"dead stock days",false,true)};if(!s.settings.store||s.settings.dead<1)fail("Enter store name and positive dead stock days.");
+      const x=payload;const oldSettings=s.settings;s.settings={store:text(x.store,120),address:text(x.address,500),gstin:text(x.gstin,30),phone:text(x.phone,40),low:value(x.low,"low limit",false),dead:value(x.dead,"dead stock days",false,true)};if(!s.settings.store||s.settings.dead<1)fail("Enter store name and positive dead stock days.");for(const [key,,limit] of bankFields)s.settings[key]=text(Object.hasOwn(x,key)?x[key]:oldSettings[key],limit);
     } else fail("Invalid action.");
     s.revision++;return s;
   }
@@ -108,5 +110,5 @@
     s.purchases.forEach(m=>add(m.supplier,"movement",m.id));
     return [...list.values()].sort((a,b)=>a.name.localeCompare(b.name));
   }
-  root.Calc={today,round,number,money,defaults,empty,stats,rate,apply,normalizeProduct,normalizeName,customers,suppliers};
+  root.Calc={today,round,number,money,defaults,bankFields,nextInvoiceNumber,empty,stats,rate,apply,normalizeProduct,normalizeName,customers,suppliers};
 })(typeof window!=="undefined"?window:globalThis);
