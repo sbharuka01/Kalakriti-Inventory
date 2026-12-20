@@ -8,9 +8,9 @@
   const bankFields = [["accountName","Account holder name",120],["bankName","Bank name",120],["accountNumber","Account number",40],["ifsc","IFSC code",20],["branch","Branch",100],["upi","UPI ID (optional)",120]];
   const defaults = {store:"The Kalakriti",address:"",gstin:"",phone:"",low:5,dead:90,...Object.fromEntries(bankFields.map(([key])=>[key,""]))};
   function nextInvoiceNumber(invoices){let max=0n;for(const i of invoices){const match=/^INV-(\d+)$/i.exec(String(i.number??"").trim());if(match){const n=BigInt(match[1]);if(n>max)max=n}}return "INV-"+String(max+1n).padStart(2,"0");}
-  const invoiceNumbers=s=>[...s.invoices,...(s.voidedInvoices||[]),...(s.voidedInvoiceNumbers||[]).map(number=>({number}))];
+  const invoiceNumbers=s=>[...s.invoices,...(s.voidedInvoices||[]).filter(i=>!i.numberReleased),...(s.voidedInvoiceNumbers||[]).map(number=>({number}))];
   const allInvoiceProducts=s=>[...s.invoices,...(s.voidedInvoices||[]),...(s.invoiceAudit||[]).map(a=>a.before)];
-  const empty = () => ({revision:0,settings:{...defaults,logoKey:""},products:[],purchases:[],invoices:[],voidedInvoices:[],invoiceAudit:[]});
+  const empty = () => ({revision:0,settings:{...defaults,logoKey:""},products:[],purchases:[],voidedPurchases:[],invoices:[],voidedInvoices:[],invoiceAudit:[]});
   const stockRound=n=>Number(Number(n).toFixed(6));
   function packBalance(stock,pack){if(stock==null||!Number.isFinite(Number(stock))||!pack||stock<0)return null;const normalized=stockRound(stock),packs=Math.floor(normalized/Number(pack));return {packs,loose:stockRound(normalized-packs*Number(pack))}}
   function packText(stock,pack){const v=packBalance(stock,pack);return v?number(v.packs)+" pk + "+number(v.loose)+" loose":"—";}
@@ -56,7 +56,7 @@
     } else if(action==="product"){
       const old=s.products.find(p=>p.id===payload.id), p=normalizeProduct(payload);
       if(s.products.some(x=>x.id!==p.id&&x.code.toLowerCase()===p.code.toLowerCase()))fail("Product code already exists.");
-      const used=old&&(s.purchases.some(x=>x.productId===p.id)||allInvoiceProducts(s).some(i=>i.lines.some(l=>l.productId===p.id)));
+      const used=old&&([...s.purchases,...(s.voidedPurchases||[])].some(x=>x.productId===p.id)||allInvoiceProducts(s).some(i=>i.lines.some(l=>l.productId===p.id)));
       if(used&&(old.pack!==p.pack||old.unit!==p.unit||old.opening!==p.opening||old.openingDate!==p.openingDate))fail("After transactions, use stock adjustments; unit, pack and opening stock are locked.");
       if(old)s.products=s.products.map(x=>x.id===p.id?p:x);else s.products.push(p);
     } else if(action==="purchase"){
@@ -68,12 +68,28 @@
       if(stats(p,s).stock+qty<0)fail("Insufficient stock for this movement.");
       s.purchases.push({id:uid(),productId:p.id,date:d,supplier,kind,packs,loose,qty,cost,notes:text(x.notes,500)});
       if(kind==="Purchase"&&x.updateCost&&cost!==null)p.cost=cost;
+    } else if(action==="stock-set"){
+      const p=s.products.find(p=>p.id===payload.productId),reason=text(payload.reason,500);
+      if(!p||!p.pack||p.opening==null||!p.unit)fail("Confirm opening stock and pack size in Edit product first.");
+      if(!reason)fail("Enter a stock correction reason.");
+      const target=value(payload.target,"actual stock count",false,p.unit.toUpperCase()!=="KG");
+      if(target!==stockRound(target))fail("Enter stock with up to 6 decimal places.");
+      const before=stats(p,s).stock,qty=stockRound(target-before);if(!qty)fail("The stock count is already correct.");
+      const {packs,loose}=packBalance(Math.abs(qty),p.pack);
+      s.purchases.push({id:uid(),productId:p.id,date:today(),supplier:"",kind:"Stock correction",packs,loose,qty,cost:null,notes:reason,stockBefore:before,stockAfter:target});
+    } else if(action==="purchase-void"){
+      const mv=s.purchases.find(m=>m.id===payload.id),reason=text(payload.reason,500);
+      if(!mv||!reason)fail("Select a stock movement and enter its deletion reason.");
+      const p=s.products.find(p=>p.id===mv.productId);
+      if(!p||stockRound(stats(p,s).stock-Number(mv.qty))<0)fail("Cannot delete this movement because available stock would become negative. Correct the related sale or stock count first.");
+      s.purchases=s.purchases.filter(m=>m.id!==mv.id);
+      s.voidedPurchases=[...(s.voidedPurchases||[]),{...mv,voidedAt:new Date().toISOString(),voidReason:reason}];
     } else if(action==="purchase-cost"){
       const m=s.purchases.find(x=>x.id===payload.id&&x.kind==="Purchase");if(!m)fail("Purchase not found.");
       m.cost=value(payload.cost,"cost per pack",false);if(payload.updateCost){const p=s.products.find(x=>x.id===m.productId);if(p)p.cost=m.cost;}
     } else if(action==="invoice-void"){
       const i=s.invoices.find(i=>i.id===payload.id),reason=text(payload.reason,500);if(!i||!reason)fail("Select an invoice and enter a cancellation reason.");
-      s.voidedInvoices=[...(s.voidedInvoices||[]),{...i,voidedAt:new Date().toISOString(),voidReason:reason}];s.invoices=s.invoices.filter(v=>v.id!==i.id);
+      s.voidedInvoices=[...(s.voidedInvoices||[]),{...i,voidedAt:new Date().toISOString(),voidReason:reason,numberReleased:payload.releaseNumber===true}];s.invoices=s.invoices.filter(v=>v.id!==i.id);
     } else if(action==="invoice"||action==="invoice-edit"){
       const prior=action==="invoice-edit"?s.invoices.find(i=>i.id===payload.id):null,originalInvoices=s.invoices,reason=text(payload.reason,500);
       if(action==="invoice-edit"&&(!prior||!reason))fail("Select an invoice and enter a revision reason.");
