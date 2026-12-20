@@ -1260,8 +1260,12 @@ button.dashboard-metric:hover{border-color:#7c9a87;box-shadow:0 3px 15px rgba(31
 .stock-input .field{margin:0}
 .stock-input input{font-size:1.05rem;font-weight:650}
 .stock-input small{display:block;margin-top:5px;line-height:1.4;color:var(--muted)}
-.invoice-bank-preview dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;margin:10px 0 0}
-.invoice-bank-preview dl>div{min-width:0}
-.invoice-bank-preview dt{color:var(--muted);font-size:.8rem}
-.invoice-bank-preview dd{margin:3px 0 0;overflow-wrap:anywhere;font-weight:600}
-@media(max-width:560px){.stock-input{max-width:none;width:100%}.invoice-bank-preview dl{grid-template-columns:1fr}}
+@media(max-width:560px){.stock-input{max-width:none;width:100%}}
+/* A normal-flow bottom footer: short A4 bills place bank details at the bottom,
+   longer bills allow the footer to flow after the totals instead of obscuring items. */
+@media print{
+  .printable.has-bank-footer{box-sizing:border-box;min-height:296mm;display:flex;flex-direction:column}
+  .printable.has-bank-footer>*{flex-shrink:0}
+  .printable.has-bank-footer .receipt-balance{margin-bottom:8mm}
+  .printable.has-bank-footer .receipt-bank{margin-top:auto;break-inside:avoid}
+}
