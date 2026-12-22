@@ -88,14 +88,44 @@ function screenLogin(msg=""){
   app.innerHTML='<main class="signin login-page"><div class="login-card">'+logoMarkup()+'<h1>The Kalakriti</h1><p>Inventory & billing workspace</p>'+(msg?'<div class="alert error">'+esc(msg)+'</div>':"")+(DB.configured?'<form id="login-form">'+field("Email",input("email","","email","required autocomplete=email"))+field("Password",input("password","","password","required autocomplete=current-password"))+'<button class="button primary full">Sign in</button></form>':'<div class="alert warn">Setup is pending. Set your project URL and publishable key in config.js and run 01-database.sql before using real stock.</div>')+'<button class="button full" type="button" data-action="demo">Try local demo</button><p class="tiny">Demo uses sample data only. It is not connected to cloud stock.</p></div></main>';
 }
 async function initialize(){try{user=await DB.restore();if(user){state=await DB.load();render()}else screenLogin()}catch(e){screenLogin(e.message)}}
+let screenFormEdited=false;
 function render(){
  if(!state)return screenLogin();
  ensureTab();
- app.innerHTML='<div class="app-shell"><aside class="sidebar"><div class="brand">'+logoMarkup()+'<div><strong>'+esc(state.settings.store)+'</strong><span>Inventory & billing</span></div></div><nav>'+tabs().map((v,i)=>'<button data-action="nav" data-tab="'+esc(v)+'" class="'+(tab===v?"active":"")+'"><span class="nav-icon">'+(tabIcons[v]||"•")+'</span>'+esc(v)+'</button>').join("")+'</nav><div class="sidebar-bottom"><span class="cloud-dot"></span>'+ (DB.isDemo()?"Local demo (not saved)":"Private cloud workspace")+'<button class="signout" data-action="logout">Sign out</button></div></aside><main class="main"><header class="topbar" style="flex-wrap:wrap"><div class="crumb">Workspace / '+esc(tab)+'</div><div class="top-actions" style="flex-wrap:wrap"><span class="role-badge">'+(owner()?"Owner":"Staff")+'</span>'+btn(themeLabel(),"theme","ghost",'aria-pressed="'+String(theme==="dark")+'"')+btn("Refresh","refresh","ghost")+btn("Log out","logout","primary compact")+'</div></header><div class="content"><div id="notice">'+notice()+'</div>'+(DB.isDemo()?'<div class="alert warn">Demo only — stock is temporary and will not sync.</div>':"")+'<div id="screen"></div></div></main></div>';
+ // Rebuilding a screen must not reset the mobile tab strip or leave the user
+ // halfway down the previous screen. Retain the tab position on refresh.
+ const oldNav=$(".sidebar nav"),oldActive=oldNav?.querySelector(".active");
+ const navScroll=oldNav?.scrollLeft||0,navScrollTop=oldNav?.scrollTop||0,previousTab=oldActive?.dataset.tab;
+ const tabChanged=previousTab!==tab,navHadFocus=oldNav?.contains(document.activeElement),pageScroll=window.scrollY;
+ const tablePositions=tabChanged?[]:[...app.querySelectorAll(".table-scroll")].map(el=>[el.scrollLeft,el.scrollTop]);
+ app.innerHTML='<div class="app-shell"><aside class="sidebar"><div class="brand">'+logoMarkup()+'<div><strong>'+esc(state.settings.store)+'</strong><span>Inventory & billing</span></div></div><nav aria-label="Workspace sections">'+tabs().map(v=>'<button type="button" data-action="nav" data-tab="'+esc(v)+'" class="'+(tab===v?"active":"")+'"'+(tab===v?' aria-current="page"':'')+'><span class="nav-icon">'+(tabIcons[v]||"•")+'</span>'+esc(v)+'</button>').join("")+'</nav><div class="sidebar-bottom"><span class="cloud-dot"></span>'+ (DB.isDemo()?"Local demo (not saved)":"Private cloud workspace")+'<button class="signout" data-action="logout">Sign out</button></div></aside><main class="main"><header class="topbar" style="flex-wrap:wrap"><div class="crumb">Workspace / '+esc(tab)+'</div><div class="top-actions" style="flex-wrap:wrap"><span class="role-badge">'+(owner()?"Owner":"Staff")+'</span>'+btn(themeLabel(),"theme","ghost",'aria-pressed="'+String(theme==="dark")+'"')+btn("Refresh","refresh","ghost")+btn("Log out","logout","primary compact")+'</div></header><div class="content"><div id="notice">'+notice()+'</div>'+(DB.isDemo()?'<div class="alert warn">Demo only — stock is temporary and will not sync.</div>':"")+'<div id="screen"></div></div></main></div>';
  renderTab();
+ const nav=$(".sidebar nav"),active=nav?.querySelector(".active");
+ if(nav&&active){
+   nav.scrollLeft=navScroll;nav.scrollTop=navScrollTop;
+   // Scroll the tab strip only (scrollIntoView can move the whole document).
+   if(tabChanged){
+     const bar=nav.getBoundingClientRect(),item=active.getBoundingClientRect();
+     if(nav.scrollWidth>nav.clientWidth){
+       if(item.left<bar.left+8)nav.scrollLeft-=bar.left+8-item.left;
+       else if(item.right>bar.right-8)nav.scrollLeft+=item.right-bar.right+8;
+     }
+     if(nav.scrollHeight>nav.clientHeight){
+       if(item.top<bar.top)nav.scrollTop-=bar.top-item.top;
+       else if(item.bottom>bar.bottom)nav.scrollTop+=item.bottom-bar.bottom;
+     }
+   }
+   if(navHadFocus)active.focus({preventScroll:true});
+ }
+ if(tabChanged)window.scrollTo(0,0);
+ else {
+   app.querySelectorAll(".table-scroll").forEach((el,i)=>{if(tablePositions[i])[el.scrollLeft,el.scrollTop]=tablePositions[i]});
+   window.scrollTo(0,pageScroll);
+ }
 }
 function renderTab(){
  const el=$("#screen");if(!el)return;
+ screenFormEdited=false;
  if(tab==="Dashboard")renderDashboard(el);
  else if(tab==="Inventory"||tab==="Products & opening")renderProducts(el);
  else if(tab==="Purchases")renderPurchases(el);
@@ -398,7 +428,7 @@ function refreshInvoiceControls(){
 function closeModal(){if(busy||$("#product-form")?.dataset.saving==="1")return;const wasProduct=!!$("#product-form");modal.innerHTML="";if(wasProduct&&state)render();}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal.innerHTML){e.preventDefault();closeModal();}});
 let syncing=false;
-async function syncWorkspace({force=false,redraw=true}={}){
+async function syncWorkspace({force=false,redraw=true,navigation=false}={}){
  if(!state||busy||syncing||DB.isDemo()||modal.innerHTML)return false;
  syncing=true;const before=state;
  try{
@@ -406,15 +436,31 @@ async function syncWorkspace({force=false,redraw=true}={}){
    // A late background request must never overwrite a newer saved revision or an active form.
    if(!state||busy||state!==before||modal.innerHTML)return false;
    const changed=latest.revision!==before.revision;
-   if(changed||force){state=latest;if(redraw){if(tab==="New invoice"&&$("#invoice-form"))refreshInvoiceControls();else render();}}
+   if(changed||force){
+     // Background sync may finish after the user has moved to another tab.
+     // Never wipe a purchase/settings/account form being edited, or rebuild
+     // a native select whilst the touch user is operating it.
+     if(redraw&&!force){
+       const screen=$("#screen"),focused=document.activeElement;
+       if(screen?.querySelector("form")&&tab!=="New invoice"&&(screenFormEdited||screen.contains(focused)))return false;
+       if(tab==="New invoice"&&focused?.matches("#invoice-form select"))return false;
+       // Keep the search/filter focus on read-only lists rather than rebuilding it.
+       if(focused?.matches("#screen input, #screen select")&&tab!=="New invoice")return false;
+     }
+     state=latest;if(redraw){if(tab==="New invoice"&&$("#invoice-form"))refreshInvoiceControls();else render();}
+   }
    return true;
  }catch(err){
    if(!state||state!==before)return false;
    if(/not been enabled|sign in first|sign in again|token|jwt/i.test(err.message)){await DB.logout();state=null;draft=newInvoice();appliedCustomerKey=lastPartyName="";screenLogin(err.message)}
-   else if(force)notify("Refresh failed: "+err.message,true);
+   else if(force||navigation)notify("Refresh failed: "+err.message,true);
    return false;
  }finally{syncing=false}
 }
+// Track edits to non-invoice forms so navigation refreshes cannot erase them.
+for(const type of ["input","change"])document.addEventListener(type,e=>{
+ if(e.target.closest?.("#screen form"))screenFormEdited=true;
+},true);
 document.addEventListener("submit",async e=>{
  e.preventDefault();const f=e.target,formId=f.getAttribute("id");
  if(formId==="login-form"){try{const x=formData(f);user=await DB.login(x.email,x.password);state=await DB.load();tab="Dashboard";render()}catch(err){screenLogin(err.message)}return}
@@ -495,16 +541,18 @@ document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-action]");if(!b||busy||$("#product-form")?.dataset.saving==="1"||$("#settings-form")?.dataset.saving==="1")return;const a=b.dataset.action;
  if(a==="theme"){toggleTheme();return}
  if(a==="demo"){DB.startDemo();state=await DB.load();user=null;tab="Dashboard";render();return}
- if(a==="logout"){await DB.logout();state=null;draft=newInvoice();appliedCustomerKey=lastPartyName="";modal.innerHTML="";screenLogin();return}
+ if(a==="logout"){state=null;draft=newInvoice();appliedCustomerKey=lastPartyName="";modal.innerHTML="";busy=true;try{await DB.logout()}finally{busy=false;screenLogin()}return}
  if(!state)return;
  if(a==="nav"||a==="new-invoice"){
    if(a==="nav"&&!tabs().includes(b.dataset.tab))return;
    if(a==="new-invoice"&&editingInvoice){if(!confirm("Discard this unsaved invoice revision and start a new invoice?"))return;draft=newInvoice();appliedCustomerKey=lastPartyName="";}
    else if(tab==="New invoice")draft=collectInvoice();
    tab=a==="new-invoice"?"New invoice":b.dataset.tab;page=0;search="";filter="All statuses";message=error="";
-   // Load recent committed prices before displaying another screen.
-   if(!DB.isDemo()){busy=true;try{state=await DB.load(state.revision)}catch(err){notify("Refresh failed: "+err.message,true)}finally{busy=false}}
-   render()
+   // Show the selected tab immediately; a slow cloud request must not
+   // block subsequent taps. The existing revision guard protects saved data.
+   render();
+   if(!DB.isDemo())void syncWorkspace({navigation:true});
+   return;
  }
  if(a==="refresh"){
    if(tab==="New invoice")draft=collectInvoice();
